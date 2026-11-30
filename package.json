@@ -1,0 +1,19 @@
+{
+  "name": "depth-stream",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "test": "node --test test/*.test.js",
+    "build": "vite build",
+    "test:browser": "npm run build && node --test test/viewer.browser.js"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1",
+    "vite": "8.4.0"
+  }
+}

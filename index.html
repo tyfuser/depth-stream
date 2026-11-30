@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#efede5">
+    <meta name="description" content="Replay a measured RGB-D capture, build a 3D point cloud, and inspect a cross-section in the browser.">
+    <link rel="icon" href="./logo.svg" type="image/svg+xml">
+    <title>Depth Stream</title>
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true">
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="2.4"/></symbol>
+      <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 5h7l2 3h9v11H3zM3 8h5"/></symbol>
+      <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 8a8 8 0 1 1 0 8M4 4v5h5"/></symbol>
+      <symbol id="i-path" viewBox="0 0 24 24"><path d="m6 16 5-9 7 4"/><circle cx="5.5" cy="16.5" r="2.5"/><circle cx="11.5" cy="6.5" r="2.5"/><circle cx="19" cy="12" r="2.5"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    </svg>
+    <header class="masthead">
+      <div class="header-inner">
+        <a class="brand" href="./"><img src="./logo.svg" alt="" width="31" height="31">Depth Stream</a>
+        <div class="header-actions">
+          <button id="open" class="quiet-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>Open capture</button>
+          <input id="file" type="file" accept=".rgbd,.rds1" hidden>
+          <a href="https://github.com/tyfuser/depth-stream">Source</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="sheet">
+      <header class="introduction">
+        <div><h1>Cut through a scan</h1><p>Replay a depth capture and section the reconstructed point cloud.</p></div>
+        <div class="sample-note"><strong id="capture">Freiburg desk</strong><span id="capture-meta">TUM RGB-D benchmark</span></div>
+      </header>
+
+      <div class="workspace">
+        <aside class="sensor" aria-label="Synchronized sensor frame">
+          <div class="source-heading"><h2>Sensor frame</h2><output id="source-frame" aria-live="off">—</output></div>
+          <fieldset class="view-switch">
+            <legend class="sr-only">Sensor display</legend>
+            <label><input type="radio" name="sensor" value="rgb" checked><span>RGB</span></label>
+            <label><input type="radio" name="sensor" value="depth"><span>Depth</span></label>
+          </fieldset>
+          <figure class="sensor-image">
+            <canvas id="sensor" width="192" height="144" role="img" aria-label="Recorded color frame"></canvas>
+            <figcaption id="sensor-caption">Recorded color</figcaption>
+          </figure>
+          <div id="depth-key" class="depth-key" hidden>
+            <i></i><span>0.25 m</span><span>5.5 m</span>
+          </div>
+          <div class="sensor-actions">
+            <label for="resolution">Voxel size<select id="resolution" disabled>
+              <option value=".045">45 mm</option><option value=".028" selected>28 mm</option><option value=".018">18 mm</option>
+            </select></label>
+            <button type="button" id="export" class="quiet-button" disabled><svg class="icon" aria-hidden="true"><use href="#i-export"/></svg>Export PLY</button>
+            <button type="button" id="sample" class="quiet-button" hidden>Reload sample</button>
+          </div>
+        </aside>
+
+        <section class="plate" aria-label="3D reconstruction">
+          <div class="plate-tools">
+            <fieldset class="view-switch scene-switch">
+              <legend class="sr-only">Point-cloud display</legend>
+              <label><input type="radio" name="view" value="section"><span>Section</span></label>
+              <label><input type="radio" name="view" value="color" checked><span>Color</span></label>
+            </fieldset>
+            <div class="view-buttons" aria-label="3D view controls">
+              <button id="path" type="button" class="icon-button" title="Show camera path" aria-label="Show camera path" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-path"/></svg></button>
+              <button id="closer" type="button" class="icon-button" title="Zoom in" aria-label="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+              <button id="farther" type="button" class="icon-button" title="Zoom out" aria-label="Zoom out"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+              <button id="home" type="button" class="icon-button" title="Reset camera" aria-label="Reset camera"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg></button>
+            </div>
+          </div>
+          <div class="stage">
+            <div class="drawing">
+              <canvas id="viewport" tabindex="0" aria-label="Interactive three-dimensional point cloud" aria-describedby="orbit-help"></canvas>
+              <span class="sr-only" id="orbit-help">Drag or use the arrow keys to orbit, plus and minus to zoom, and Home to reset.</span>
+              <picture><source media="(max-width: 545px)" srcset="./media/desk-opening-mobile.webp"><img id="poster" src="./media/desk-opening.webp" width="1250" height="650" alt=""></picture>
+              <button type="button" id="cut-grip" title="Drag to move the slice" aria-label="Move slice up or down with the arrow keys" hidden><i aria-hidden="true"></i></button>
+              <p id="work-status" role="status">Preparing recorded frames…</p>
+            </div>
+            <div class="section-ruler" id="section-ruler" hidden>
+              <div class="section-reading"><label for="slice">Slice offset</label><output id="offset" aria-live="off">—</output></div>
+              <small>From first camera</small>
+              <input id="slice" type="range" min="-2" max="1" step=".01" value="-0.75" disabled>
+            </div>
+          </div>
+          <div class="stage-note">
+            <div id="section-key" hidden><span class="oxide"></span>16 cm slice <span class="graphite"></span>Muted scan</div>
+            <p id="orbit-hint"><span class="mouse-hint">Drag to orbit</span><span class="touch-hint">Swipe sideways to orbit</span></p>
+          </div>
+        </section>
+
+        <section class="transport" aria-label="Capture replay">
+          <button type="button" id="play" disabled><svg class="icon play-icon" aria-hidden="true"><use href="#i-play"/></svg><svg class="icon pause-icon" aria-hidden="true"><use href="#i-pause"/></svg><span id="play-label">Replay capture</span></button>
+          <div class="time-track">
+            <label for="timeline">Capture time</label>
+            <input id="timeline" type="range" min="0" max="1" step="1" value="0" disabled>
+            <output id="time" aria-live="off">—</output>
+          </div>
+          <output id="point-count" aria-live="off">— points</output>
+        </section>
+      </div>
+
+      <footer><span>RGB-D replay · Voxel point-cloud fusion</span><div class="footer-links"><a href="https://cvg.cit.tum.de/data/datasets/rgbd-dataset">TUM data and credit</a><a href="https://github.com/tyfuser/depth-stream">GitHub</a></div></footer>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
